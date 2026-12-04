@@ -281,9 +281,6 @@
     </div>
   </main>
 
-  <footer>
-    Mode hors-ligne prêt • Astuce : dans Chrome sur Android, ouvre le menu (⋮) puis « Ajouter à l'écran d'accueil » pour l'installer comme une application native.
-  </footer>
 
   <script>
     // Mise en cache pour une utilisation hors connexion.
@@ -465,11 +462,24 @@
         return;
       }
       try {
+        if (!window.isSecureContext) {
+          guidanceEl.textContent = 'Connexion non sécurisée : ouvre l’accordeur avec son adresse HTTPS.';
+          return;
+        }
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          guidanceEl.textContent = 'Micro non pris en charge par ce navigateur. Essaie avec Google Chrome.';
+          return;
+        }
         audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
         if (audioCtx.state === 'suspended') await audioCtx.resume();
-        mediaStream = await navigator.mediaDevices.getUserMedia({
-          audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
-        });
+        try {
+          mediaStream = await navigator.mediaDevices.getUserMedia({
+            audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
+          });
+        } catch (firstError) {
+          // Certains téléphones refusent une ou plusieurs options audio : on retente simplement.
+          mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        }
         const source = audioCtx.createMediaStreamSource(mediaStream);
         analyser = audioCtx.createAnalyser();
         analyser.fftSize = 8192;
@@ -480,7 +490,16 @@
         guidanceEl.textContent = 'Gratte une corde à vide...';
         updatePitch();
       } catch (err) {
-        guidanceEl.textContent = 'Micro indisponible. Autorise le micro et ouvre l’application depuis une adresse HTTPS.';
+        const messages = {
+          NotAllowedError: 'Accès au micro refusé. Autorise le micro dans les paramètres du site et du téléphone.',
+          PermissionDeniedError: 'Accès au micro refusé. Autorise le micro dans les paramètres du site et du téléphone.',
+          NotFoundError: 'Aucun microphone détecté sur cet appareil.',
+          NotReadableError: 'Le micro est déjà utilisé par une autre application. Ferme-la puis réessaie.',
+          SecurityError: 'Le navigateur bloque le micro. Ouvre l’application avec son adresse HTTPS.',
+          AbortError: 'Le démarrage du micro a échoué. Réessaie.'
+        };
+        guidanceEl.textContent = messages[err.name] || 'Impossible d’activer le micro. Vérifie son autorisation dans Chrome et dans les réglages Android.';
+        console.error('Erreur microphone :', err);
       }
     };
 
