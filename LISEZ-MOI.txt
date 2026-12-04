@@ -1,0 +1,16 @@
+ACCORDEUR GUITARE — VERSION ANDROID INSTALLABLE
+
+Contenu : application HTML, manifeste PWA, service worker hors connexion et icônes.
+
+INSTALLATION SUR ANDROID
+1. Publier le contenu de ce dossier sur un hébergement HTTPS (par exemple GitHub Pages).
+2. Ouvrir l'adresse HTTPS dans Chrome sur Android.
+3. Menu ⋮ > « Installer l'application » ou « Ajouter à l'écran d'accueil ».
+4. Autoriser l'accès au microphone.
+
+IMPORTANT
+Android/Chrome exige une origine sécurisée (HTTPS ou localhost) pour autoriser le microphone
+et l'installation PWA. Un fichier HTML ouvert directement depuis le stockage du téléphone
+ne permet généralement pas l'accès au microphone.
+Après la première ouverture et la mise en cache, l'accordeur peut fonctionner hors connexion.
+L'analyse audio se fait directement dans le navigateur ; aucun son n'est envoyé à un serveur.
