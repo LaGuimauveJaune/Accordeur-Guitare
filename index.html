@@ -432,15 +432,15 @@
     <h1>🎸 Accordeur & Tempo</h1>
     <div class="calib" id="calib-box">
       <span>La4</span>
-      <button id="cal-down" aria-label="Baisser calibration">-</button>
+      <button type="button" id="cal-down" aria-label="Baisser calibration">-</button>
       <strong id="cal-val">440 Hz</strong>
-      <button id="cal-up" aria-label="Augmenter calibration">+</button>
+      <button type="button" id="cal-up" aria-label="Augmenter calibration">+</button>
     </div>
   </header>
 
   <nav class="mode-tabs" role="tablist">
-    <button class="tab-btn active" id="tab-tuner" role="tab" aria-selected="true">Accordeur</button>
-    <button class="tab-btn" id="tab-metro" role="tab" aria-selected="false">Métronome</button>
+    <button type="button" class="tab-btn active" id="tab-tuner" role="tab" aria-selected="true">Accordeur</button>
+    <button type="button" class="tab-btn" id="tab-metro" role="tab" aria-selected="false">Métronome</button>
   </nav>
 
   <main>
@@ -471,8 +471,8 @@
       <div class="strings-grid" id="strings-grid"></div>
 
       <div class="controls">
-        <button class="primary-btn" id="mic-btn">🎙️ Activer le micro</button>
-        <button class="secondary-btn" id="auto-btn">Auto</button>
+        <button type="button" class="primary-btn" id="mic-btn">🎙️ Activer le micro</button>
+        <button type="button" class="secondary-btn" id="auto-btn">Auto</button>
       </div>
     </section>
 
@@ -487,9 +487,9 @@
         </div>
 
         <div class="bpm-slider-row">
-          <button class="round-btn" id="bpm-down" aria-label="Diminuer BPM">-</button>
+          <button type="button" class="round-btn" id="bpm-down" aria-label="Diminuer BPM">-</button>
           <input type="range" id="bpm-slider" min="30" max="260" value="120" aria-label="Tempo BPM" />
-          <button class="round-btn" id="bpm-up" aria-label="Augmenter BPM">+</button>
+          <button type="button" class="round-btn" id="bpm-up" aria-label="Augmenter BPM">+</button>
         </div>
       </div>
 
@@ -522,169 +522,484 @@
       </label>
 
       <div class="controls">
-        <button class="primary-btn" id="metro-btn">▶️ Démarrer</button>
-        <button class="secondary-btn" id="tap-btn">Tap</button>
+        <button type="button" class="primary-btn" id="metro-btn">▶️ Démarrer</button>
+        <button type="button" class="secondary-btn" id="tap-btn">Tap</button>
       </div>
     </section>
   </main>
 
   <script>
-    // Mise en cache pour une utilisation hors connexion.
-    if ("serviceWorker" in navigator) {
-      window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(() => {}));
-    }
-
-    // --- GESTION AUDIO PARTAGÉE ---
-    let audioCtx = null;
-    function getAudioContext() {
-      if (!audioCtx) {
-        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    window.addEventListener('DOMContentLoaded', () => {
+      if ("serviceWorker" in navigator) {
+        navigator.serviceWorker.register("./sw.js").catch(() => {});
       }
-      if (audioCtx.state === 'suspended') {
-        audioCtx.resume();
-      }
-      return audioCtx;
-    }
 
-    // --- NAVIGATION ONGLETS ---
-    const tabTuner = document.getElementById('tab-tuner');
-    const tabMetro = document.getElementById('tab-metro');
-    const tunerView = document.getElementById('tuner-view');
-    const metroView = document.getElementById('metro-view');
-    const calibBox = document.getElementById('calib-box');
-
-    tabTuner.onclick = () => {
-      tabTuner.classList.add('active');
-      tabTuner.setAttribute('aria-selected', 'true');
-      tabMetro.classList.remove('active');
-      tabMetro.setAttribute('aria-selected', 'false');
-      tunerView.classList.remove('hidden');
-      metroView.classList.add('hidden');
-      calibBox.style.visibility = 'visible';
-    };
-
-    tabMetro.onclick = () => {
-      tabMetro.classList.add('active');
-      tabMetro.setAttribute('aria-selected', 'true');
-      tabTuner.classList.remove('active');
-      tabTuner.setAttribute('aria-selected', 'false');
-      metroView.classList.remove('hidden');
-      tunerView.classList.add('hidden');
-      calibBox.style.visibility = 'hidden';
-    };
-
-    // ==========================================
-    // 1. MODULE ACCORDEUR
-    // ==========================================
-    const NOTE_INTL = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
-    const NOTE_FR   = ["Do", "Do#", "Ré", "Ré#", "Mi", "Fa", "Fa#", "Sol", "Sol#", "La", "La#", "Si"];
-    const GUITAR_STRINGS = [
-      { label: "E2", fr: "Mi2 (6e)", midi: 40 },
-      { label: "A2", fr: "La2 (5e)", midi: 45 },
-      { label: "D3", fr: "Ré3 (4e)", midi: 50 },
-      { label: "G3", fr: "Sol3 (3e)", midi: 55 },
-      { label: "B3", fr: "Si3 (2e)", midi: 59 },
-      { label: "E4", fr: "Mi4 (1re)", midi: 64 }
-    ];
-
-    let a4 = 440;
-    let lockedMidi = null;
-    let analyser = null;
-    let mediaStream = null;
-    let rafId = null;
-
-    const calVal = document.getElementById('cal-val');
-    const gaugeCard = document.getElementById('gauge-card');
-    const noteIntlEl = document.getElementById('note-intl');
-    const noteFrEl = document.getElementById('note-fr');
-    const freqInfoEl = document.getElementById('freq-info');
-    const needleEl = document.getElementById('needle');
-    const guidanceEl = document.getElementById('guidance');
-    const micBtn = document.getElementById('mic-btn');
-    const autoBtn = document.getElementById('auto-btn');
-    const stringsGrid = document.getElementById('strings-grid');
-
-    function midiToFreq(midi) {
-      return a4 * Math.pow(2, (midi - 69) / 12);
-    }
-
-    function playReferenceTone(freq) {
-      const ctx = getAudioContext();
-      const now = ctx.currentTime;
-      const osc = ctx.createOscillator();
-      const osc2 = ctx.createOscillator();
-      const gain = ctx.createGain();
-
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(freq, now);
-      osc2.type = 'sine';
-      osc2.frequency.setValueAtTime(freq * 2, now);
-
-      const subGain = ctx.createGain();
-      subGain.gain.value = 0.2;
-
-      gain.gain.setValueAtTime(0.001, now);
-      gain.gain.exponentialRampToValueAtTime(0.35, now + 0.03);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 1.4);
-
-      osc.connect(gain);
-      osc2.connect(subGain);
-      subGain.connect(gain);
-      gain.connect(ctx.destination);
-
-      osc.start(now);
-      osc2.start(now);
-      osc.stop(now + 1.45);
-      osc2.stop(now + 1.45);
-    }
-
-    function renderStrings() {
-      stringsGrid.innerHTML = '';
-      GUITAR_STRINGS.forEach((s) => {
-        const btn = document.createElement('button');
-        btn.className = 'string-btn' + (lockedMidi === s.midi ? ' active' : '');
-        const f = midiToFreq(s.midi).toFixed(1);
-        btn.innerHTML = `<strong>${s.label}</strong><span>${s.fr} • ${f} Hz</span>`;
-        btn.onclick = () => {
-          lockedMidi = (lockedMidi === s.midi) ? null : s.midi;
-          playReferenceTone(midiToFreq(s.midi));
-          renderStrings();
-        };
-        stringsGrid.appendChild(btn);
-      });
-    }
-
-    document.getElementById('cal-down').onclick = () => {
-      if (a4 > 432) { a4--; calVal.textContent = a4 + ' Hz'; renderStrings(); }
-    };
-    document.getElementById('cal-up').onclick = () => {
-      if (a4 < 446) { a4++; calVal.textContent = a4 + ' Hz'; renderStrings(); }
-    };
-    autoBtn.onclick = () => {
-      lockedMidi = null;
-      renderStrings();
-    };
-
-    function autoCorrelate(buf, sampleRate) {
-      const size = buf.length;
-      let rms = 0;
-      for (let i = 0; i < size; i++) rms += buf[i] * buf[i];
-      rms = Math.sqrt(rms / size);
-      if (rms < 0.012) return -1;
-
-      const minLag = Math.max(2, Math.floor(sampleRate / 1200));
-      const maxLag = Math.min(Math.floor(sampleRate / 60), Math.floor(size / 2));
-      let bestLag = -1, bestScore = 0;
-      const scores = new Float32Array(maxLag + 1);
-
-      for (let lag = minLag; lag <= maxLag; lag++) {
-        let corr = 0, e1 = 0, e2 = 0;
-        for (let i = 0; i < size - lag; i += 2) {
-          const x = buf[i], y = buf[i + lag];
-          corr += x * y; e1 += x * x; e2 += y * y;
+      // --- AUDIO PARTAGÉ ---
+      let audioCtx = null;
+      function getAudioContext() {
+        if (!audioCtx) {
+          audioCtx = new (window.AudioContext || window.webkitAudioContext)();
         }
-        const score = corr / (Math.sqrt(e1 * e2) + 1e-12);
-        scores[lag] = score;
-        if (score > bestScore) { bestScore = score; bestLag = lag; }
+        if (audioCtx.state === 'suspended') {
+          audioCtx.resume();
+        }
+        return audioCtx;
       }
-    
+
+      // --- ONGLETS ---
+      const tabTuner = document.getElementById('tab-tuner');
+      const tabMetro = document.getElementById('tab-metro');
+      const tunerView = document.getElementById('tuner-view');
+      const metroView = document.getElementById('metro-view');
+      const calibBox = document.getElementById('calib-box');
+
+      function switchTab(mode) {
+        const isMetro = mode === 'metro';
+        if (tabTuner) {
+          tabTuner.classList.toggle('active', !isMetro);
+          tabTuner.setAttribute('aria-selected', String(!isMetro));
+        }
+        if (tabMetro) {
+          tabMetro.classList.toggle('active', isMetro);
+          tabMetro.setAttribute('aria-selected', String(isMetro));
+        }
+        if (tunerView) tunerView.classList.toggle('hidden', isMetro);
+        if (metroView) metroView.classList.toggle('hidden', !isMetro);
+        if (calibBox) calibBox.style.visibility = isMetro ? 'hidden' : 'visible';
+      }
+
+      if (tabTuner) tabTuner.addEventListener('click', () => switchTab('tuner'));
+      if (tabMetro) tabMetro.addEventListener('click', () => switchTab('metro'));
+
+      // --- ACCORDEUR ---
+      const NOTE_INTL = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+      const NOTE_FR   = ["Do", "Do#", "Ré", "Ré#", "Mi", "Fa", "Fa#", "Sol", "Sol#", "La", "La#", "Si"];
+      const GUITAR_STRINGS = [
+        { label: "E2", fr: "Mi2 (6e)", midi: 40 },
+        { label: "A2", fr: "La2 (5e)", midi: 45 },
+        { label: "D3", fr: "Ré3 (4e)", midi: 50 },
+        { label: "G3", fr: "Sol3 (3e)", midi: 55 },
+        { label: "B3", fr: "Si3 (2e)", midi: 59 },
+        { label: "E4", fr: "Mi4 (1re)", midi: 64 }
+      ];
+
+      let a4 = 440;
+      let lockedMidi = null;
+      let analyser = null;
+      let mediaStream = null;
+      let rafId = null;
+
+      const calVal = document.getElementById('cal-val');
+      const calDown = document.getElementById('cal-down');
+      const calUp = document.getElementById('cal-up');
+      const gaugeCard = document.getElementById('gauge-card');
+      const noteIntlEl = document.getElementById('note-intl');
+      const noteFrEl = document.getElementById('note-fr');
+      const freqInfoEl = document.getElementById('freq-info');
+      const needleEl = document.getElementById('needle');
+      const guidanceEl = document.getElementById('guidance');
+      const micBtn = document.getElementById('mic-btn');
+      const autoBtn = document.getElementById('auto-btn');
+      const stringsGrid = document.getElementById('strings-grid');
+
+      function midiToFreq(midi) {
+        return a4 * Math.pow(2, (midi - 69) / 12);
+      }
+
+      function playReferenceTone(freq) {
+        try {
+          const ctx = getAudioContext();
+          const now = ctx.currentTime;
+          const osc = ctx.createOscillator();
+          const osc2 = ctx.createOscillator();
+          const gain = ctx.createGain();
+          const subGain = ctx.createGain();
+
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(freq, now);
+          osc2.type = 'sine';
+          osc2.frequency.setValueAtTime(freq * 2, now);
+          subGain.gain.value = 0.2;
+
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.exponentialRampToValueAtTime(0.35, now + 0.03);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 1.4);
+
+          osc.connect(gain);
+          osc2.connect(subGain);
+          subGain.connect(gain);
+          gain.connect(ctx.destination);
+
+          osc.start(now);
+          osc2.start(now);
+          osc.stop(now + 1.45);
+          osc2.stop(now + 1.45);
+        } catch (e) {
+          console.error(e);
+        }
+      }
+
+      function renderStrings() {
+        if (!stringsGrid) return;
+        stringsGrid.innerHTML = '';
+        GUITAR_STRINGS.forEach((s) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'string-btn' + (lockedMidi === s.midi ? ' active' : '');
+          const f = midiToFreq(s.midi).toFixed(1);
+          btn.innerHTML = `<strong>${s.label}</strong><span>${s.fr} • ${f} Hz</span>`;
+          btn.addEventListener('click', () => {
+            lockedMidi = (lockedMidi === s.midi) ? null : s.midi;
+            playReferenceTone(midiToFreq(s.midi));
+            renderStrings();
+          });
+          stringsGrid.appendChild(btn);
+        });
+      }
+
+      if (calDown) {
+        calDown.addEventListener('click', () => {
+          if (a4 > 432) {
+            a4--;
+            if (calVal) calVal.textContent = a4 + ' Hz';
+            renderStrings();
+          }
+        });
+      }
+      if (calUp) {
+        calUp.addEventListener('click', () => {
+          if (a4 < 446) {
+            a4++;
+            if (calVal) calVal.textContent = a4 + ' Hz';
+            renderStrings();
+          }
+        });
+      }
+      if (autoBtn) {
+        autoBtn.addEventListener('click', () => {
+          lockedMidi = null;
+          renderStrings();
+        });
+      }
+
+      function autoCorrelate(buf, sampleRate) {
+        const size = buf.length;
+        let rms = 0;
+        for (let i = 0; i < size; i++) rms += buf[i] * buf[i];
+        rms = Math.sqrt(rms / size);
+        if (rms < 0.012) return -1;
+
+        const minLag = Math.max(2, Math.floor(sampleRate / 1200));
+        const maxLag = Math.min(Math.floor(sampleRate / 60), Math.floor(size / 2));
+        let bestLag = -1, bestScore = 0;
+        const scores = new Float32Array(maxLag + 1);
+
+        for (let lag = minLag; lag <= maxLag; lag++) {
+          let corr = 0, e1 = 0, e2 = 0;
+          for (let i = 0; i < size - lag; i += 2) {
+            const x = buf[i], y = buf[i + lag];
+            corr += x * y; e1 += x * x; e2 += y * y;
+          }
+          const score = corr / (Math.sqrt(e1 * e2) + 1e-12);
+          scores[lag] = score;
+          if (score > bestScore) { bestScore = score; bestLag = lag; }
+        }
+        if (bestLag < 0 || bestScore < 0.55) return -1;
+
+        const l = bestLag > minLag ? scores[bestLag - 1] : bestScore;
+        const r = bestLag < maxLag ? scores[bestLag + 1] : bestScore;
+        const denom = l - 2 * bestScore + r;
+        const shift = Math.abs(denom) > 1e-9 ? 0.5 * (l - r) / denom : 0;
+        const frequency = sampleRate / (bestLag + shift);
+        return frequency >= 60 && frequency <= 1200 ? frequency : -1;
+      }
+
+      let lastPitchRun = 0;
+      function updatePitch() {
+        if (!analyser || !audioCtx) return;
+        const buf = new Float32Array(analyser.fftSize);
+        analyser.getFloatTimeDomainData(buf);
+        const now = performance.now();
+        let freq = -1;
+        if (now - lastPitchRun >= 50) {
+          lastPitchRun = now;
+          freq = autoCorrelate(buf, audioCtx.sampleRate);
+        }
+
+        if (freq !== -1) {
+          const rawMidi = 69 + 12 * Math.log2(freq / a4);
+          const targetMidi = lockedMidi !== null ? lockedMidi : Math.round(rawMidi);
+          const cents = Math.max(-50, Math.min(50, (rawMidi - targetMidi) * 100));
+
+          const noteIdx = ((targetMidi % 12) + 12) % 12;
+          const octave = Math.floor(targetMidi / 12) - 1;
+
+          if (noteIntlEl) noteIntlEl.textContent = NOTE_INTL[noteIdx] + octave;
+          if (noteFrEl) noteFrEl.textContent = NOTE_FR[noteIdx] + octave;
+          if (freqInfoEl) freqInfoEl.textContent = `${freq.toFixed(1)} Hz (cible : ${midiToFreq(targetMidi).toFixed(1)} Hz)`;
+
+          if (needleEl) needleEl.style.left = (50 + cents) + '%';
+
+          if (Math.abs(cents) <= 5) {
+            if (gaugeCard) gaugeCard.classList.add('in-tune');
+            if (guidanceEl) guidanceEl.textContent = '✓ Accordé !';
+          } else {
+            if (gaugeCard) gaugeCard.classList.remove('in-tune');
+            if (guidanceEl) guidanceEl.textContent = cents < 0 ? '▲ Trop grave — Tends la corde' : '▼ Trop aigu — Détends la corde';
+          }
+        }
+        rafId = requestAnimationFrame(updatePitch);
+      }
+
+      if (micBtn) {
+        micBtn.addEventListener('click', async () => {
+          if (mediaStream) {
+            cancelAnimationFrame(rafId);
+            mediaStream.getTracks().forEach(t => t.stop());
+            mediaStream = null;
+            micBtn.textContent = '🎙️ Activer le micro';
+            micBtn.classList.remove('listening');
+            if (guidanceEl) guidanceEl.textContent = 'Micro coupé';
+            if (gaugeCard) gaugeCard.classList.remove('in-tune');
+            return;
+          }
+          try {
+            if (!window.isSecureContext) {
+              if (guidanceEl) guidanceEl.textContent = 'Connexion non sécurisée : utilise HTTPS.';
+              return;
+            }
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+              if (guidanceEl) guidanceEl.textContent = 'Micro non pris en charge par ce navigateur.';
+              return;
+            }
+            const ctx = getAudioContext();
+            try {
+              mediaStream = await navigator.mediaDevices.getUserMedia({
+                audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
+              });
+            } catch (firstError) {
+              mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            }
+            const source = ctx.createMediaStreamSource(mediaStream);
+            analyser = ctx.createAnalyser();
+            analyser.fftSize = 8192;
+            source.connect(analyser);
+
+            micBtn.textContent = '⏹️ Couper le micro';
+            micBtn.classList.add('listening');
+            if (guidanceEl) guidanceEl.textContent = 'Gratte une corde à vide...';
+            updatePitch();
+          } catch (err) {
+            const messages = {
+              NotAllowedError: 'Accès au micro refusé. Autorise le micro dans les paramètres du site.',
+              PermissionDeniedError: 'Accès au micro refusé. Autorise le micro dans les paramètres du site.',
+              NotFoundError: 'Aucun microphone détecté.',
+              NotReadableError: 'Le micro est déjà utilisé par une autre application.',
+              SecurityError: 'Le navigateur bloque le micro hors HTTPS.',
+              AbortError: 'Le démarrage du micro a échoué.'
+            };
+            if (guidanceEl) guidanceEl.textContent = messages[err.name] || 'Impossible d’activer le micro.';
+          }
+        });
+      }
+
+      renderStrings();
+
+      // --- MÉTRONOME ---
+      let bpm = 120;
+      let beatsPerMeasure = 4;
+      let subdivision = 1;
+      let accentFirst = true;
+      let isPlaying = false;
+      let currentStep = 0;
+      let nextNoteTime = 0.0;
+      let metroTimerId = null;
+
+      const lookaheadMs = 25.0;
+      const scheduleAheadTime = 0.1;
+
+      const bpmValEl = document.getElementById('bpm-val');
+      const tempoNameEl = document.getElementById('tempo-name');
+      const bpmSlider = document.getElementById('bpm-slider');
+      const bpmDown = document.getElementById('bpm-down');
+      const bpmUp = document.getElementById('bpm-up');
+      const beatLedsEl = document.getElementById('beat-leds');
+      const timeSigSelect = document.getElementById('time-sig');
+      const subSelect = document.getElementById('subdivision');
+      const accentCheck = document.getElementById('accent-first');
+      const metroBtn = document.getElementById('metro-btn');
+      const tapBtn = document.getElementById('tap-btn');
+
+      function getTempoLabel(b) {
+        if (b < 45) return 'Grave';
+        if (b < 60) return 'Largo';
+        if (b < 76) return 'Adagio';
+        if (b < 108) return 'Andante';
+        if (b < 120) return 'Moderato';
+        if (b < 156) return 'Allegro';
+        if (b < 176) return 'Vivace';
+        if (b < 200) return 'Presto';
+        return 'Prestissimo';
+      }
+
+      function updateBpm(newBpm) {
+        bpm = Math.max(30, Math.min(260, Math.round(newBpm)));
+        if (bpmValEl) bpmValEl.textContent = bpm;
+        if (bpmSlider) bpmSlider.value = bpm;
+        if (tempoNameEl) tempoNameEl.textContent = `BPM • ${getTempoLabel(bpm)}`;
+      }
+
+      function renderBeatLeds() {
+        if (!beatLedsEl) return;
+        beatLedsEl.innerHTML = '';
+        for (let i = 0; i < beatsPerMeasure; i++) {
+          const led = document.createElement('div');
+          led.className = 'beat-led' + (i === 0 ? ' accent-beat' : '');
+          led.dataset.beat = i;
+          beatLedsEl.appendChild(led);
+        }
+      }
+
+      function playClickSound(time, isMainBeat, isFirstBeat) {
+        const ctx = getAudioContext();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+
+        let freq = 520;
+        let peakGain = 0.18;
+
+        if (isMainBeat) {
+          if (isFirstBeat && accentFirst) {
+            freq = 1320;
+            peakGain = 0.65;
+          } else {
+            freq = 880;
+            peakGain = 0.45;
+          }
+        }
+
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, time);
+        osc.frequency.exponentialRampToValueAtTime(freq * 0.5, time + 0.035);
+
+        gain.gain.setValueAtTime(0.001, time);
+        gain.gain.linearRampToValueAtTime(peakGain, time + 0.003);
+        gain.gain.exponentialRampToValueAtTime(0.001, time + 0.045);
+
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+
+        osc.start(time);
+        osc.stop(time + 0.05);
+      }
+
+      function scheduleNote(stepNumber, time) {
+        const totalSteps = beatsPerMeasure * subdivision;
+        const stepInMeasure = stepNumber % totalSteps;
+        const isMainBeat = (stepInMeasure % subdivision) === 0;
+        const beatIndex = Math.floor(stepInMeasure / subdivision);
+        const isFirstBeat = beatIndex === 0;
+
+        playClickSound(time, isMainBeat, isFirstBeat);
+
+        if (isMainBeat && beatLedsEl) {
+          const delayMs = Math.max(0, (time - getAudioContext().currentTime) * 1000);
+          setTimeout(() => {
+            if (!isPlaying) return;
+            const leds = beatLedsEl.querySelectorAll('.beat-led');
+            leds.forEach((led, idx) => {
+              led.classList.toggle('active', idx === beatIndex);
+            });
+          }, delayMs);
+        }
+      }
+
+      function scheduler() {
+        const ctx = getAudioContext();
+        while (nextNoteTime < ctx.currentTime + scheduleAheadTime) {
+          scheduleNote(currentStep, nextNoteTime);
+          const secondsPerBeat = 60.0 / bpm;
+          nextNoteTime += secondsPerBeat / subdivision;
+          currentStep++;
+        }
+      }
+
+      function startMetronome() {
+        const ctx = getAudioContext();
+        isPlaying = true;
+        currentStep = 0;
+        nextNoteTime = ctx.currentTime + 0.05;
+        if (metroBtn) {
+          metroBtn.textContent = '⏹️ Arrêter';
+          metroBtn.classList.add('playing');
+        }
+        metroTimerId = setInterval(scheduler, lookaheadMs);
+      }
+
+      function stopMetronome() {
+        isPlaying = false;
+        clearInterval(metroTimerId);
+        if (metroBtn) {
+          metroBtn.textContent = '▶️ Démarrer';
+          metroBtn.classList.remove('playing');
+        }
+        if (beatLedsEl) {
+          beatLedsEl.querySelectorAll('.beat-led').forEach(led => led.classList.remove('active'));
+        }
+      }
+
+      if (metroBtn) {
+        metroBtn.addEventListener('click', () => {
+          if (isPlaying) stopMetronome();
+          else startMetronome();
+        });
+      }
+      if (bpmSlider) bpmSlider.addEventListener('input', (e) => updateBpm(e.target.value));
+      if (bpmDown) bpmDown.addEventListener('click', () => updateBpm(bpm - 1));
+      if (bpmUp) bpmUp.addEventListener('click', () => updateBpm(bpm + 1));
+
+      if (timeSigSelect) {
+        timeSigSelect.addEventListener('change', (e) => {
+          beatsPerMeasure = parseInt(e.target.value, 10);
+          currentStep = 0;
+          renderBeatLeds();
+        });
+      }
+      if (subSelect) {
+        subSelect.addEventListener('change', (e) => {
+          subdivision = parseInt(e.target.value, 10);
+          currentStep = 0;
+        });
+      }
+      if (accentCheck) {
+        accentCheck.addEventListener('change', (e) => {
+          accentFirst = e.target.checked;
+        });
+      }
+
+      let tapTimes = [];
+      if (tapBtn) {
+        tapBtn.addEventListener('click', () => {
+          const now = performance.now();
+          if (tapTimes.length > 0 && now - tapTimes[tapTimes.length - 1] > 2000) {
+            tapTimes = [];
+          }
+          tapTimes.push(now);
+          if (tapTimes.length > 5) tapTimes.shift();
+
+          if (tapTimes.length >= 2) {
+            let sum = 0;
+            for (let i = 1; i < tapTimes.length; i++) {
+              sum += tapTimes[i] - tapTimes[i - 1];
+            }
+            updateBpm(60000 / (sum / (tapTimes.length - 1)));
+          }
+        });
+      }
+
+      renderBeatLeds();
+      updateBpm(120);
+    });
+  </script>
+</body>
+</html>
