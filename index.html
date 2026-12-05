@@ -4,10 +4,10 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="theme-color" content="#0f172a" />
-  <meta name="description" content="Accordeur de guitare gratuit, précis et utilisable hors connexion." />
+  <meta name="description" content="Accordeur de guitare et métronome précis, gratuits et utilisables hors connexion." />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>Accordeur Guitare</title>
+  <title>Accordeur & Métronome</title>
   <link rel="manifest" href="manifest.webmanifest" />
   <style>
     :root {
@@ -40,8 +40,9 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
+      gap: 8px;
     }
-    h1 { font-size: 1.15rem; font-weight: 700; letter-spacing: 0.02em; }
+    h1 { font-size: 1.1rem; font-weight: 700; letter-spacing: 0.02em; }
     .calib {
       display: flex;
       align-items: center;
@@ -62,15 +63,54 @@
       font-weight: bold;
       cursor: pointer;
     }
+
+    /* Onglets de navigation */
+    .mode-tabs {
+      width: 100%;
+      max-width: 440px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      background: var(--surface);
+      padding: 4px;
+      border-radius: 14px;
+      margin-top: 12px;
+    }
+    .tab-btn {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      padding: 10px;
+      border-radius: 10px;
+      font-size: 0.95rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .tab-btn.active {
+      background: var(--accent);
+      color: #0f172a;
+    }
+
     main {
       width: 100%;
       max-width: 440px;
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 18px;
+      gap: 16px;
       margin: auto 0;
+      padding: 12px 0;
     }
+    .view-section {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+    }
+    .hidden { display: none !important; }
+
+    /* Styles Accordeur */
     .gauge-card {
       width: 100%;
       background: var(--surface);
@@ -213,9 +253,9 @@
       cursor: pointer;
       background: var(--accent);
       color: #0f172a;
-      transition: opacity 0.15s;
+      transition: opacity 0.15s, background-color 0.15s;
     }
-    .primary-btn.listening {
+    .primary-btn.listening, .primary-btn.playing {
       background: var(--red);
       color: white;
     }
@@ -227,22 +267,170 @@
       color: var(--text);
       font-weight: 600;
       cursor: pointer;
+      transition: background-color 0.15s;
     }
-    footer {
+    .secondary-btn:active {
+      background: var(--surface-hover);
+    }
+
+    /* Styles Métronome */
+    .metro-card {
       width: 100%;
-      max-width: 440px;
-      text-align: center;
+      background: var(--surface);
+      border-radius: 24px;
+      padding: 22px 18px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.35);
+      gap: 18px;
+    }
+    .beat-leds {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 12px;
+      min-height: 28px;
+      width: 100%;
+      flex-wrap: wrap;
+    }
+    .beat-led {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: #0f172a;
+      border: 2px solid var(--surface-hover);
+      transition: transform 0.06s ease-out, background-color 0.06s;
+    }
+    .beat-led.accent-beat {
+      width: 26px;
+      height: 26px;
+    }
+    .beat-led.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      box-shadow: 0 0 14px rgba(56, 189, 248, 0.8);
+      transform: scale(1.18);
+    }
+    .beat-led.active.accent-beat {
+      background: var(--amber);
+      border-color: var(--amber);
+      box-shadow: 0 0 16px rgba(245, 158, 11, 0.9);
+    }
+    .bpm-display {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    .bpm-number {
+      font-size: 4.2rem;
+      font-weight: 800;
+      line-height: 1;
+      font-variant-numeric: tabular-nums;
+    }
+    .bpm-meta {
+      font-size: 0.9rem;
+      color: var(--accent);
+      font-weight: 600;
+      margin-top: 4px;
+    }
+    .bpm-slider-row {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .round-btn {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      border: none;
+      background: var(--surface-hover);
+      color: var(--text);
+      font-size: 1.3rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .round-btn:active { background: var(--accent); color: #0f172a; }
+    input[type="range"] {
+      flex: 1;
+      -webkit-appearance: none;
+      appearance: none;
+      height: 8px;
+      background: #0f172a;
+      border-radius: 999px;
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: var(--accent);
+      cursor: pointer;
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.5);
+    }
+    .metro-options {
+      width: 100%;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .option-box {
+      background: var(--surface);
+      border-radius: 16px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .option-box label {
       font-size: 0.78rem;
       color: var(--muted);
-      line-height: 1.4;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .option-box select {
+      background: #0f172a;
+      color: var(--text);
+      border: 1px solid var(--surface-hover);
+      border-radius: 10px;
+      padding: 8px 10px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      outline: none;
+      width: 100%;
+    }
+    .accent-toggle {
+      width: 100%;
+      background: var(--surface);
+      border-radius: 16px;
+      padding: 12px 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.9rem;
+      font-weight: 600;
+    }
+    .accent-toggle input {
+      width: 20px;
+      height: 20px;
+      accent-color: var(--accent);
+      cursor: pointer;
     }
   </style>
   <link rel="icon" href="icon.svg" type="image/svg+xml" />
 </head>
 <body>
   <header>
-    <h1>🎸 Accordeur Guitare</h1>
-    <div class="calib">
+    <h1>🎸 Accordeur & Tempo</h1>
+    <div class="calib" id="calib-box">
       <span>La4</span>
       <button id="cal-down" aria-label="Baisser calibration">-</button>
       <strong id="cal-val">440 Hz</strong>
@@ -250,37 +438,95 @@
     </div>
   </header>
 
+  <nav class="mode-tabs" role="tablist">
+    <button class="tab-btn active" id="tab-tuner" role="tab" aria-selected="true">Accordeur</button>
+    <button class="tab-btn" id="tab-metro" role="tab" aria-selected="false">Métronome</button>
+  </nav>
+
   <main>
-    <div class="gauge-card" id="gauge-card">
-      <div class="note-display">
-        <span class="note-intl" id="note-intl">--</span>
-        <span class="note-fr" id="note-fr"></span>
-      </div>
-      <div class="freq-info" id="freq-info">En attente du micro...</div>
-
-      <div class="meter-wrap">
-        <div class="meter-track">
-          <div class="meter-zone"></div>
-          <div class="meter-center"></div>
+    <!-- VUE ACCORDEUR -->
+    <section class="view-section" id="tuner-view">
+      <div class="gauge-card" id="gauge-card">
+        <div class="note-display">
+          <span class="note-intl" id="note-intl">--</span>
+          <span class="note-fr" id="note-fr"></span>
         </div>
-        <div class="needle" id="needle"></div>
-      </div>
-      <div class="meter-labels">
-        <span>-50 cents (Trop grave)</span>
-        <span>Juste</span>
-        <span>+50 cents (Trop aigu)</span>
-      </div>
-      <div class="guidance" id="guidance">Appuie sur « Activer le micro »</div>
-    </div>
+        <div class="freq-info" id="freq-info">En attente du micro...</div>
 
-    <div class="strings-grid" id="strings-grid"></div>
+        <div class="meter-wrap">
+          <div class="meter-track">
+            <div class="meter-zone"></div>
+            <div class="meter-center"></div>
+          </div>
+          <div class="needle" id="needle"></div>
+        </div>
+        <div class="meter-labels">
+          <span>-50 cents (Trop grave)</span>
+          <span>Juste</span>
+          <span>+50 cents (Trop aigu)</span>
+        </div>
+        <div class="guidance" id="guidance">Appuie sur « Activer le micro »</div>
+      </div>
 
-    <div class="controls">
-      <button class="primary-btn" id="mic-btn">🎙️ Activer le micro</button>
-      <button class="secondary-btn" id="auto-btn">Auto</button>
-    </div>
+      <div class="strings-grid" id="strings-grid"></div>
+
+      <div class="controls">
+        <button class="primary-btn" id="mic-btn">🎙️ Activer le micro</button>
+        <button class="secondary-btn" id="auto-btn">Auto</button>
+      </div>
+    </section>
+
+    <!-- VUE MÉTRONOME -->
+    <section class="view-section hidden" id="metro-view">
+      <div class="metro-card">
+        <div class="beat-leds" id="beat-leds"></div>
+
+        <div class="bpm-display">
+          <span class="bpm-number" id="bpm-val">120</span>
+          <span class="bpm-meta" id="tempo-name">BPM • Moderato</span>
+        </div>
+
+        <div class="bpm-slider-row">
+          <button class="round-btn" id="bpm-down" aria-label="Diminuer BPM">-</button>
+          <input type="range" id="bpm-slider" min="30" max="260" value="120" aria-label="Tempo BPM" />
+          <button class="round-btn" id="bpm-up" aria-label="Augmenter BPM">+</button>
+        </div>
+      </div>
+
+      <div class="metro-options">
+        <div class="option-box">
+          <label for="time-sig">Mesure</label>
+          <select id="time-sig">
+            <option value="2">2 / 4</option>
+            <option value="3">3 / 4</option>
+            <option value="4" selected>4 / 4</option>
+            <option value="5">5 / 4</option>
+            <option value="6">6 / 8</option>
+            <option value="7">7 / 8</option>
+          </select>
+        </div>
+        <div class="option-box">
+          <label for="subdivision">Subdivision</label>
+          <select id="subdivision">
+            <option value="1" selected>Noires (1)</option>
+            <option value="2">Croches (2)</option>
+            <option value="3">Triolets (3)</option>
+            <option value="4">Doubles (4)</option>
+          </select>
+        </div>
+      </div>
+
+      <label class="accent-toggle">
+        <span>Accentuer le 1er temps</span>
+        <input type="checkbox" id="accent-first" checked />
+      </label>
+
+      <div class="controls">
+        <button class="primary-btn" id="metro-btn">▶️ Démarrer</button>
+        <button class="secondary-btn" id="tap-btn">Tap</button>
+      </div>
+    </section>
   </main>
-
 
   <script>
     // Mise en cache pour une utilisation hors connexion.
@@ -288,6 +534,48 @@
       window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(() => {}));
     }
 
+    // --- GESTION AUDIO PARTAGÉE ---
+    let audioCtx = null;
+    function getAudioContext() {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+      return audioCtx;
+    }
+
+    // --- NAVIGATION ONGLETS ---
+    const tabTuner = document.getElementById('tab-tuner');
+    const tabMetro = document.getElementById('tab-metro');
+    const tunerView = document.getElementById('tuner-view');
+    const metroView = document.getElementById('metro-view');
+    const calibBox = document.getElementById('calib-box');
+
+    tabTuner.onclick = () => {
+      tabTuner.classList.add('active');
+      tabTuner.setAttribute('aria-selected', 'true');
+      tabMetro.classList.remove('active');
+      tabMetro.setAttribute('aria-selected', 'false');
+      tunerView.classList.remove('hidden');
+      metroView.classList.add('hidden');
+      calibBox.style.visibility = 'visible';
+    };
+
+    tabMetro.onclick = () => {
+      tabMetro.classList.add('active');
+      tabMetro.setAttribute('aria-selected', 'true');
+      tabTuner.classList.remove('active');
+      tabTuner.setAttribute('aria-selected', 'false');
+      metroView.classList.remove('hidden');
+      tunerView.classList.add('hidden');
+      calibBox.style.visibility = 'hidden';
+    };
+
+    // ==========================================
+    // 1. MODULE ACCORDEUR
+    // ==========================================
     const NOTE_INTL = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
     const NOTE_FR   = ["Do", "Do#", "Ré", "Ré#", "Mi", "Fa", "Fa#", "Sol", "Sol#", "La", "La#", "Si"];
     const GUITAR_STRINGS = [
@@ -301,7 +589,6 @@
 
     let a4 = 440;
     let lockedMidi = null;
-    let audioCtx = null;
     let analyser = null;
     let mediaStream = null;
     let rafId = null;
@@ -322,10 +609,7 @@
     }
 
     function playReferenceTone(freq) {
-      const ctx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
-      if (!audioCtx) audioCtx = ctx;
-      if (ctx.state === 'suspended') ctx.resume();
-
+      const ctx = getAudioContext();
       const now = ctx.currentTime;
       const osc = ctx.createOscillator();
       const osc2 = ctx.createOscillator();
@@ -381,7 +665,6 @@
       renderStrings();
     };
 
-    // Autocorrélation limitée à la plage utile d'une guitare (60 à 1200 Hz).
     function autoCorrelate(buf, sampleRate) {
       const size = buf.length;
       let rms = 0;
@@ -404,106 +687,4 @@
         scores[lag] = score;
         if (score > bestScore) { bestScore = score; bestLag = lag; }
       }
-      if (bestLag < 0 || bestScore < 0.55) return -1;
-
-      const l = bestLag > minLag ? scores[bestLag - 1] : bestScore;
-      const r = bestLag < maxLag ? scores[bestLag + 1] : bestScore;
-      const denom = l - 2 * bestScore + r;
-      const shift = Math.abs(denom) > 1e-9 ? 0.5 * (l - r) / denom : 0;
-      const frequency = sampleRate / (bestLag + shift);
-      return frequency >= 60 && frequency <= 1200 ? frequency : -1;
-    }
-
-    function updatePitch() {
-      const buf = new Float32Array(analyser.fftSize);
-      analyser.getFloatTimeDomainData(buf);
-      const now = performance.now();
-      let freq = -1;
-      if (!updatePitch.lastRun || now - updatePitch.lastRun >= 50) {
-        updatePitch.lastRun = now;
-        freq = autoCorrelate(buf, audioCtx.sampleRate);
-      }
-
-      if (freq !== -1) {
-        const rawMidi = 69 + 12 * Math.log2(freq / a4);
-        const targetMidi = lockedMidi !== null ? lockedMidi : Math.round(rawMidi);
-        const cents = Math.max(-50, Math.min(50, (rawMidi - targetMidi) * 100));
-
-        const noteIdx = ((targetMidi % 12) + 12) % 12;
-        const octave = Math.floor(targetMidi / 12) - 1;
-
-        noteIntlEl.textContent = NOTE_INTL[noteIdx] + octave;
-        noteFrEl.textContent = NOTE_FR[noteIdx] + octave;
-        freqInfoEl.textContent = `${freq.toFixed(1)} Hz (cible : ${midiToFreq(targetMidi).toFixed(1)} Hz)`;
-
-        const pct = 50 + cents;
-        needleEl.style.left = pct + '%';
-
-        if (Math.abs(cents) <= 5) {
-          gaugeCard.classList.add('in-tune');
-          guidanceEl.textContent = '✓ Accordé !';
-        } else {
-          gaugeCard.classList.remove('in-tune');
-          guidanceEl.textContent = cents < 0 ? '▲ Trop grave — Tends la corde' : '▼ Trop aigu — Détends la corde';
-        }
-      }
-      rafId = requestAnimationFrame(updatePitch);
-    }
-
-    micBtn.onclick = async () => {
-      if (mediaStream) {
-        cancelAnimationFrame(rafId);
-        mediaStream.getTracks().forEach(t => t.stop());
-        mediaStream = null;
-        micBtn.textContent = '🎙️ Activer le micro';
-        micBtn.classList.remove('listening');
-        guidanceEl.textContent = 'Micro coupé';
-        gaugeCard.classList.remove('in-tune');
-        return;
-      }
-      try {
-        if (!window.isSecureContext) {
-          guidanceEl.textContent = 'Connexion non sécurisée : ouvre l’accordeur avec son adresse HTTPS.';
-          return;
-        }
-        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-          guidanceEl.textContent = 'Micro non pris en charge par ce navigateur. Essaie avec Google Chrome.';
-          return;
-        }
-        audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
-        if (audioCtx.state === 'suspended') await audioCtx.resume();
-        try {
-          mediaStream = await navigator.mediaDevices.getUserMedia({
-            audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
-          });
-        } catch (firstError) {
-          // Certains téléphones refusent une ou plusieurs options audio : on retente simplement.
-          mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        }
-        const source = audioCtx.createMediaStreamSource(mediaStream);
-        analyser = audioCtx.createAnalyser();
-        analyser.fftSize = 8192;
-        source.connect(analyser);
-
-        micBtn.textContent = '⏹️ Couper le micro';
-        micBtn.classList.add('listening');
-        guidanceEl.textContent = 'Gratte une corde à vide...';
-        updatePitch();
-      } catch (err) {
-        const messages = {
-          NotAllowedError: 'Accès au micro refusé. Autorise le micro dans les paramètres du site et du téléphone.',
-          PermissionDeniedError: 'Accès au micro refusé. Autorise le micro dans les paramètres du site et du téléphone.',
-          NotFoundError: 'Aucun microphone détecté sur cet appareil.',
-          NotReadableError: 'Le micro est déjà utilisé par une autre application. Ferme-la puis réessaie.',
-          SecurityError: 'Le navigateur bloque le micro. Ouvre l’application avec son adresse HTTPS.',
-          AbortError: 'Le démarrage du micro a échoué. Réessaie.'
-        };
-        guidanceEl.textContent = messages[err.name] || 'Impossible d’activer le micro. Vérifie son autorisation dans Chrome et dans les réglages Android.';
-        console.error('Erreur microphone :', err);
-      }
-    };
-
-    renderStrings();
-  </script>
-</body>
-</html>
+    
